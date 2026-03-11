@@ -26,7 +26,17 @@
       </div>
 
       <div class="field-row">
-        <label for="pat">Personal Access Token (PAT)</label>
+        <label for="pat" class="label-with-info">
+          <span>Personal Access Token (PAT)</span>
+          <span class="info-tooltip" tabindex="0" aria-label="PAT help">
+            <span class="info-icon" aria-hidden="true">i</span>
+            <span class="tooltip-content" role="tooltip">
+              Create a classic token in
+              <a href="https://github.com/settings/tokens/new?type=classic" target="_blank" rel="noopener noreferrer">GitHub token settings</a>.
+              Required scope: <strong>repo</strong> (private repos). For public-only repos, <strong>public_repo</strong> is enough. Add <strong>read:org</strong> if your org requires it. If you use GitHub organizations with SAML, you may also need to enable SSO for this token.
+            </span>
+          </span>
+        </label>
         <input id="pat" type="password" placeholder="ghp_xxxxxxxxxxxxxxxxx" autocomplete="off" />
       </div>
 

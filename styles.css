@@ -109,6 +109,66 @@ h2 {
   margin-bottom: 12px;
 }
 
+.label-with-info {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.info-tooltip {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 1.15rem;
+  height: 1.15rem;
+  border-radius: 50%;
+  background: var(--accent-2);
+  color: #fff;
+  font-family: "IBM Plex Mono", monospace;
+  font-size: 0.78rem;
+  line-height: 1;
+  cursor: help;
+}
+
+.info-tooltip:focus-visible {
+  outline: 2px solid rgba(0, 122, 120, 0.42);
+  outline-offset: 2px;
+}
+
+.tooltip-content {
+  position: absolute;
+  top: calc(100% + 10px);
+  left: 0;
+  width: min(350px, 78vw);
+  padding: 10px 12px;
+  border-radius: 10px;
+  border: 1px solid rgba(18, 32, 47, 0.22);
+  background: #fffdf8;
+  box-shadow: 0 12px 24px rgba(18, 32, 47, 0.17);
+  color: var(--ink);
+  font-size: 0.84rem;
+  font-weight: 500;
+  line-height: 1.45;
+  z-index: 20;
+  visibility: hidden;
+  opacity: 0;
+  transform: translateY(-4px);
+  transition: opacity 180ms ease, transform 180ms ease, visibility 180ms ease;
+}
+
+.tooltip-content a {
+  color: var(--accent);
+  font-weight: 700;
+}
+
+.info-tooltip:hover .tooltip-content,
+.info-tooltip:focus-visible .tooltip-content {
+  visibility: visible;
+  opacity: 1;
+  transform: translateY(0);
+}
+
 .field-grid {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
