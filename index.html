@@ -1,0 +1,98 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>GitHub Actions Selenium Error Aggregator</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;500;700&family=IBM+Plex+Mono:wght@400;500&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <div class="background-orb orb-a"></div>
+  <div class="background-orb orb-b"></div>
+  <main class="page">
+    <header class="hero">
+      <p class="eyebrow">GitHub Pages Tooling</p>
+      <h1>Selenium Failure Error Lens</h1>
+      <p class="subhead">Paste a workflow run URL and token, then group JavaScript-like failures from the step named <strong>Run selenium tests</strong>.</p>
+    </header>
+
+    <section class="card controls">
+      <div class="field-row">
+        <label for="runUrl">Workflow Run URL</label>
+        <input id="runUrl" type="url" placeholder="https://github.com/owner/repo/actions/runs/123456789" />
+      </div>
+
+      <div class="field-row">
+        <label for="pat">Personal Access Token (PAT)</label>
+        <input id="pat" type="password" placeholder="ghp_xxxxxxxxxxxxxxxxx" autocomplete="off" />
+      </div>
+
+      <div class="field-grid">
+        <div class="field-row">
+          <label for="stepName">Step Name</label>
+          <input id="stepName" type="text" value="Run selenium tests" />
+        </div>
+
+        <div class="field-row">
+          <label for="maxJobs">Max Failed Jobs To Process</label>
+          <input id="maxJobs" type="number" value="250" min="1" max="5000" />
+        </div>
+      </div>
+
+      <div class="field-row">
+        <label for="errorPattern">Error Pattern (Regex)</label>
+        <textarea id="errorPattern" rows="3">(?:TypeError|ReferenceError|SyntaxError|RangeError|URIError|EvalError):[^\n\r]+|Error:\s[^\n\r]+</textarea>
+      </div>
+
+      <details class="debug-options" open>
+        <summary>Debug And Extraction Options</summary>
+        <div class="checks">
+          <label><input id="stepMatchContains" type="checkbox" checked /> Match step by "contains" (instead of exact)</label>
+          <label><input id="stepCaseSensitive" type="checkbox" /> Step match is case sensitive</label>
+          <label><input id="allowFailedStepInNonFailedJob" type="checkbox" /> Include jobs where the selected step failed even if job conclusion is not failure</label>
+          <label><input id="dryRun" type="checkbox" /> Dry run (fetch jobs only, skip logs download)</label>
+          <label><input id="debugEnabled" type="checkbox" checked /> Enable debug event log</label>
+          <label><input id="debugApi" type="checkbox" checked /> Log API request details</label>
+          <label><input id="debugPagination" type="checkbox" checked /> Log pagination progress</label>
+          <label><input id="debugStepParsing" type="checkbox" checked /> Log step extraction details</label>
+          <label><input id="debugRegex" type="checkbox" checked /> Log regex extraction details</label>
+          <label><input id="debugStoreRaw" type="checkbox" /> Store full raw log text in memory (heavy)</label>
+          <label><input id="debugFallbackToWholeLog" type="checkbox" checked /> If step extraction fails, search whole log</label>
+        </div>
+      </details>
+
+      <div class="actions">
+        <button id="analyzeBtn" type="button">Analyze Run</button>
+        <button id="clearBtn" type="button" class="secondary">Clear Results</button>
+      </div>
+
+      <div class="status" id="statusLine">Idle.</div>
+    </section>
+
+    <section class="card" id="summaryCard">
+      <h2>Summary</h2>
+      <div id="summary"></div>
+    </section>
+
+    <section class="card" id="resultsCard">
+      <h2>Grouped Errors</h2>
+      <div id="results"></div>
+    </section>
+
+    <section class="card" id="debugCard">
+      <h2>Debug Console</h2>
+      <div class="debug-actions">
+        <button id="copyDebugBtn" type="button" class="secondary">Copy Debug Log</button>
+        <button id="clearDebugBtn" type="button" class="secondary">Clear Debug Log</button>
+      </div>
+      <textarea id="debugOutput" rows="16" readonly></textarea>
+    </section>
+  </main>
+
+  <script src="https://cdn.jsdelivr.net/npm/jszip@3.10.1/dist/jszip.min.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>
