@@ -319,6 +319,10 @@ button:disabled {
   padding-left: 18px;
 }
 
+.job-actions {
+  margin-top: 8px;
+}
+
 .job-list li {
   margin: 6px 0;
 }

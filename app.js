@@ -3,6 +3,7 @@ const els = {
   baselineRunUrl: document.getElementById("baselineRunUrl"),
   pat: document.getElementById("pat"),
   stepName: document.getElementById("stepName"),
+  artifactStepName: document.getElementById("artifactStepName"),
   maxJobs: document.getElementById("maxJobs"),
   errorPattern: document.getElementById("errorPattern"),
   stepMatchContains: document.getElementById("stepMatchContains"),
@@ -28,7 +29,8 @@ const els = {
 
 const state = {
   debugLines: [],
-  running: false
+  running: false,
+  lastAnalyzedRun: null
 };
 
 const STORAGE_KEYS = {
@@ -719,6 +721,18 @@ function renderResults(errorMap) {
 
       li.append(link, meta);
 
+      const actions = document.createElement("div");
+      actions.className = "job-actions";
+
+      const downloadArtifactBtn = document.createElement("button");
+      downloadArtifactBtn.type = "button";
+      downloadArtifactBtn.className = "secondary";
+      downloadArtifactBtn.textContent = "Download Artifact";
+      downloadArtifactBtn.addEventListener("click", () => downloadArtifactForJob(j, downloadArtifactBtn));
+      actions.append(downloadArtifactBtn);
+
+      li.appendChild(actions);
+
       if (j.sample && j.sample.trim()) {
         const details = document.createElement("details");
         const summary = document.createElement("summary");
@@ -736,6 +750,95 @@ function renderResults(errorMap) {
     cardSummary.append(heading);
     card.append(cardSummary, count, templateLine, variantsDetails, ul);
     els.results.appendChild(card);
+  }
+}
+
+function extractArtifactDownloadUrl(text) {
+  const source = String(text || "");
+  const match = source.match(/Artifact download URL:\s*(https?:\/\/\S+)/i);
+  if (!match) {
+    return "";
+  }
+
+  const cleaned = match[1].trim().replace(/[\]\[)>("'.,;!?]+$/g, "");
+  try {
+    return new URL(cleaned).toString();
+  } catch {
+    return "";
+  }
+}
+
+function triggerBrowserDownload(url) {
+  const a = document.createElement("a");
+  a.href = url;
+  a.target = "_blank";
+  a.rel = "noopener noreferrer";
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+}
+
+async function downloadArtifactForJob(job, buttonEl) {
+  if (!state.lastAnalyzedRun) {
+    setStatus("Cannot download artifact before running analysis.");
+    return;
+  }
+
+  const token = els.pat.value.trim();
+  if (!token) {
+    alert("PAT token is required to fetch job logs for artifact extraction.");
+    return;
+  }
+
+  const artifactStepName = els.artifactStepName.value.trim();
+  if (!artifactStepName) {
+    alert("Artifact upload step name is required.");
+    return;
+  }
+
+  const priorText = buttonEl.textContent;
+  buttonEl.disabled = true;
+  buttonEl.textContent = "Resolving...";
+
+  try {
+    setStatus(`Fetching artifact URL for ${job.displayName}...`);
+
+    const rawLog = await fetchJobLogText(state.lastAnalyzedRun.owner, state.lastAnalyzedRun.repo, job.id, token);
+    const extractionOptions = {
+      containsMatch: els.stepMatchContains.checked,
+      caseSensitive: els.stepCaseSensitive.checked,
+      fallbackToWholeLog: true
+    };
+
+    const stepExtract = extractStepLog(rawLog, artifactStepName, extractionOptions);
+    const artifactUrl =
+      extractArtifactDownloadUrl(stepExtract.text) ||
+      extractArtifactDownloadUrl(rawLog);
+
+    if (!artifactUrl) {
+      throw new Error(`Could not find an artifact download URL in step \"${artifactStepName}\" for this job.`);
+    }
+
+    debugLog("ARTIFACT", "Artifact URL extracted", {
+      jobId: job.id,
+      jobName: job.name,
+      artifactStepName,
+      usedWholeLog: stepExtract.usedWholeLog,
+      artifactUrl
+    });
+
+    triggerBrowserDownload(artifactUrl);
+    setStatus(`Started artifact download for ${job.displayName}.`);
+  } catch (err) {
+    debugLog("ERROR", "Artifact download failed", {
+      jobId: job.id,
+      message: err.message
+    });
+    setStatus(`Artifact download failed for ${job.displayName}: ${err.message}`);
+    alert(err.message);
+  } finally {
+    buttonEl.disabled = false;
+    buttonEl.textContent = priorText;
   }
 }
 
@@ -831,6 +934,7 @@ async function analyze() {
 
   try {
     const parsed = parseRunUrl(runUrl);
+    state.lastAnalyzedRun = { owner: parsed.owner, repo: parsed.repo, runId: parsed.runId };
     debugLog("INPUT", "Parsed run URL", parsed);
 
     setStatus("Fetching jobs...");
