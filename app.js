@@ -1,5 +1,6 @@
 const els = {
   runUrl: document.getElementById("runUrl"),
+  baselineRunUrl: document.getElementById("baselineRunUrl"),
   pat: document.getElementById("pat"),
   stepName: document.getElementById("stepName"),
   maxJobs: document.getElementById("maxJobs"),
@@ -32,6 +33,7 @@ const state = {
 
 const STORAGE_KEYS = {
   workflowUrl: "seleniumLens.workflowUrl",
+  baselineWorkflowUrl: "seleniumLens.baselineWorkflowUrl",
   pat: "seleniumLens.pat"
 };
 
@@ -61,6 +63,15 @@ function restorePersistedInputs() {
   }
 
   try {
+    const storedBaselineRunUrl = sessionStorage.getItem(STORAGE_KEYS.baselineWorkflowUrl);
+    if (storedBaselineRunUrl) {
+      els.baselineRunUrl.value = storedBaselineRunUrl;
+    }
+  } catch (err) {
+    debugLog("WARN", "Unable to restore baseline workflow URL from sessionStorage", { message: err.message });
+  }
+
+  try {
     const storedPat = localStorage.getItem(STORAGE_KEYS.pat);
     if (storedPat) {
       els.pat.value = storedPat;
@@ -76,6 +87,14 @@ function wireInputPersistence() {
       sessionStorage.setItem(STORAGE_KEYS.workflowUrl, els.runUrl.value);
     } catch (err) {
       debugLog("WARN", "Unable to save workflow URL to sessionStorage", { message: err.message });
+    }
+  });
+
+  els.baselineRunUrl.addEventListener("input", () => {
+    try {
+      sessionStorage.setItem(STORAGE_KEYS.baselineWorkflowUrl, els.baselineRunUrl.value);
+    } catch (err) {
+      debugLog("WARN", "Unable to save baseline workflow URL to sessionStorage", { message: err.message });
     }
   });
 
@@ -609,13 +628,19 @@ function metric(label, value) {
 
 function renderSummary(data) {
   els.summary.innerHTML = "";
-  els.summary.append(
+  const metrics = [
     metric("All Jobs", data.totalJobs),
     metric("Candidate Jobs", data.candidateJobs),
     metric("Processed Jobs", data.processedJobs),
     metric("Unique Errors", data.uniqueErrors),
     metric("Total Error Hits", data.totalHits)
-  );
+  ];
+
+  if (data.baselineUsed) {
+    metrics.push(metric("Excluded By Baseline", data.excludedByBaseline || 0));
+  }
+
+  els.summary.append(...metrics);
 
   const tagWrap = document.createElement("div");
   tagWrap.className = "metric metric-tags";
@@ -759,12 +784,29 @@ function computeErrorsByTag(groupedErrors) {
   return map;
 }
 
+function normalizeJobNameForComparison(name) {
+  return normalizeText(String(name || "")).toLowerCase();
+}
+
+function collectFailedJobNames(jobs) {
+  const failed = new Set();
+  for (const job of jobs) {
+    const isFailed = String(job.conclusion || "").toLowerCase() === "failure";
+    if (!isFailed) {
+      continue;
+    }
+    failed.add(normalizeJobNameForComparison(job.name));
+  }
+  return failed;
+}
+
 async function analyze() {
   if (state.running) {
     return;
   }
 
   const runUrl = els.runUrl.value.trim();
+  const baselineRunUrl = els.baselineRunUrl.value.trim();
   const pat = els.pat.value.trim();
   const stepName = els.stepName.value.trim();
 
@@ -794,6 +836,24 @@ async function analyze() {
     setStatus("Fetching jobs...");
     const allJobs = await listAllJobs(parsed.owner, parsed.repo, parsed.runId, pat);
 
+    let baselineFailedJobNames = new Set();
+    if (baselineRunUrl) {
+      const baselineParsed = parseRunUrl(baselineRunUrl);
+      debugLog("INPUT", "Parsed baseline run URL", baselineParsed);
+      setStatus("Fetching baseline jobs...");
+      const baselineJobs = await listAllJobs(
+        baselineParsed.owner,
+        baselineParsed.repo,
+        baselineParsed.runId,
+        pat
+      );
+      baselineFailedJobNames = collectFailedJobNames(baselineJobs);
+      debugLog("FILTER", "Baseline failed jobs collected", {
+        baselineJobs: baselineJobs.length,
+        baselineFailedJobs: baselineFailedJobNames.size
+      });
+    }
+
     const options = {
       containsMatch: els.stepMatchContains.checked,
       caseSensitive: els.stepCaseSensitive.checked,
@@ -821,12 +881,23 @@ async function analyze() {
       candidateJobs.push({ job, step });
     }
 
+    const filteredCandidateJobs = candidateJobs.filter(({ job }) => {
+      if (baselineFailedJobNames.size === 0) {
+        return true;
+      }
+      return !baselineFailedJobNames.has(normalizeJobNameForComparison(job.name));
+    });
+
+    const excludedByBaseline = candidateJobs.length - filteredCandidateJobs.length;
+
     const maxJobs = Math.max(1, Number(els.maxJobs.value || 1));
-    const selectedJobs = candidateJobs.slice(0, maxJobs);
+    const selectedJobs = filteredCandidateJobs.slice(0, maxJobs);
 
     debugLog("FILTER", "Selected jobs for log processing", {
       totalJobs: allJobs.length,
       candidates: candidateJobs.length,
+      candidatesAfterBaselineFilter: filteredCandidateJobs.length,
+      excludedByBaseline,
       selected: selectedJobs.length,
       dryRun: els.dryRun.checked
     });
@@ -839,10 +910,12 @@ async function analyze() {
       setStatus("Dry run complete. Logs were not downloaded.");
       renderSummary({
         totalJobs: allJobs.length,
-        candidateJobs: candidateJobs.length,
+        candidateJobs: filteredCandidateJobs.length,
         processedJobs: 0,
         uniqueErrors: 0,
-        totalHits: 0
+        totalHits: 0,
+        excludedByBaseline,
+        baselineUsed: Boolean(baselineRunUrl)
       });
       renderResults(new Map());
       return;
@@ -922,11 +995,13 @@ async function analyze() {
 
     renderSummary({
       totalJobs: allJobs.length,
-      candidateJobs: candidateJobs.length,
+      candidateJobs: filteredCandidateJobs.length,
       processedJobs,
       uniqueErrors: groupedErrors.size,
       totalHits,
-      errorsByTag
+      errorsByTag,
+      excludedByBaseline,
+      baselineUsed: Boolean(baselineRunUrl)
     });
     renderResults(groupedErrors);
 
