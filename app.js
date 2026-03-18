@@ -371,7 +371,7 @@ function isIgnorableError(text) {
   const normalized = normalizeText(text).toLowerCase();
 
   // Remove generic, non-actionable pseudo-errors that pollute grouping.
-  if (normalized === "error: true" || normalized === "error:true") {
+  if (normalized === "fail_on_error: true" || normalized === "fail_on_error:true") {
     return true;
   }
 
@@ -454,6 +454,23 @@ function escapeHtml(text) {
 
 function escapeRegExp(text) {
   return text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+}
+
+function errorTypeHue(type) {
+  let h = 0;
+  for (let i = 0; i < type.length; i++) {
+    h = (h * 31 + type.charCodeAt(i)) & 0xffff;
+  }
+  return h % 360;
+}
+
+function highlightErrorType(text) {
+  const str = String(text);
+  const match = str.match(/^(\w*error)(?=:)/i);
+  if (!match) return escapeHtml(str);
+  const type = match[1];
+  const bg = `hsl(${errorTypeHue(type.toLowerCase())},65%,80%)`;
+  return `<span class="error-type-badge" style="background:${bg}">${escapeHtml(type)}</span>${escapeHtml(str.slice(type.length))}`;
 }
 
 function renderHighlightedSnippet(snippet, matchedErrors) {
@@ -684,7 +701,7 @@ function renderResults(errorMap) {
     const heading = document.createElement("h3");
     heading.className = "error-text";
     const titleBase = group.variants.length > 1 ? template : group.representative;
-    heading.textContent = `(${group.jobs.length}) ${titleBase}`;
+    heading.innerHTML = `(${group.jobs.length}) ${highlightErrorType(titleBase)}`;
 
     const count = document.createElement("p");
     count.textContent = `${group.jobs.length} job(s), ${group.totalHits} hit(s), ${group.variants.length} variant(s)`;
@@ -699,7 +716,7 @@ function renderResults(errorMap) {
     variantsList.className = "job-list";
     for (const [variantText, variantCount] of group.variants.slice(0, AUTO_GROUP_SETTINGS.maxVariantsToShow)) {
       const li = document.createElement("li");
-      li.textContent = `${variantCount}x - ${variantText}`;
+      li.innerHTML = `${escapeHtml(String(variantCount))}x - ${highlightErrorType(variantText)}`;
       variantsList.appendChild(li);
     }
     variantsDetails.append(variantsSummary, variantsList);

@@ -64,7 +64,7 @@
 
       <div class="field-row">
         <label for="errorPattern">Error Pattern (Regex)</label>
-        <textarea id="errorPattern" rows="3">(?:TypeError|ReferenceError|SyntaxError|RangeError|URIError|EvalError):[^\n\r]+|Error:\s[^\n\r]+</textarea>
+        <textarea id="errorPattern" rows="3">(\w*Error):\s[^\n\r]+</textarea>
       </div>
 
       <details class="debug-options" open>
